@@ -158,6 +158,7 @@ from wpa.user import (
     generate_password,
     get_user,
     list_users,
+    read_password_stdin,
     set_role,
     update_user,
 )
@@ -215,9 +216,19 @@ def _format_api_error(e):
     )
 
 
-def _handle_api_error(e):  # pragma: no cover
-    """Print an API error and return exit code 1."""
-    print(_format_api_error(e))
+def _error(message):
+    """Print an error or warning for the user.
+
+    Diagnostics go to stderr so stdout carries only data (#94): a script
+    capturing `$(wpa ...)` never receives error text, and `2>/dev/null`
+    is what silences it.
+    """
+    print(message, file=sys.stderr)
+
+
+def _handle_api_error(e):
+    """Print an API error to stderr and return exit code 1."""
+    _error(_format_api_error(e))
     return 1
 
 
@@ -237,7 +248,7 @@ def _client_after_stdin(args):
             site_name=args.site, debug=getattr(args, "debug", False)
         )
     except EOFError:
-        print(
+        _error(
             "Error: standard input carries the content, so a site cannot be "
             "chosen interactively. Pass --site <name>."
         )
@@ -303,7 +314,7 @@ def _do_publish(args):  # pragma: no cover
             data, author=args.author
         )
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     if args.file == STDIN_PATH:
         client = _client_after_stdin(args)
@@ -365,7 +376,7 @@ def _do_post_list(args):  # pragma: no cover
         )
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -379,7 +390,7 @@ def _do_post_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -390,13 +401,13 @@ def _do_post_create(args):  # pragma: no cover
     try:
         sources = [bool(args.content), bool(args.file), args.stdin]
         if sum(sources) > 1:
-            print(
+            _error(
                 "Error: --content, --file and --stdin are mutually exclusive; "
                 "choose one content source."
             )
             return 1
         if not args.file and not args.title:
-            print("Error: Provide --title, or --file with a markdown file.")
+            _error("Error: Provide --title, or --file with a markdown file.")
             return 1
 
         # Read stdin (HTML via --stdin, markdown via --file -) and parse any
@@ -455,7 +466,7 @@ def _do_post_create(args):  # pragma: no cover
         print(f"  Status: {result.get('status', 'draft')}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -465,7 +476,7 @@ def _do_post_update(args):  # pragma: no cover
     """Update an existing WordPress post."""
     try:
         if args.stdin and args.content is not None:
-            print("Error: --content and --stdin are mutually exclusive.")
+            _error("Error: --content and --stdin are mutually exclusive.")
             return 1
         if args.stdin:
             # Read the content before the site prompt can touch stdin.
@@ -491,7 +502,7 @@ def _do_post_update(args):  # pragma: no cover
         print(f"Post {args.id} updated successfully!")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -512,7 +523,7 @@ def _do_post_delete(args):  # pragma: no cover
             print(f"Post {args.id} moved to trash.")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -537,7 +548,7 @@ def _do_page_list(args):  # pragma: no cover
         )
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -551,7 +562,7 @@ def _do_page_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -560,17 +571,17 @@ def _do_page_get(args):  # pragma: no cover
 def _do_page_create_dispatch(args):  # pragma: no cover
     """Dispatch page create — markdown file (positional or --file) or flags."""
     if args.file and args.file_opt:
-        print("Error: pass the markdown file once (positional or --file).")
+        _error("Error: pass the markdown file once (positional or --file).")
         return 1
     file_path = args.file or args.file_opt
     if sum([bool(file_path), bool(args.content), args.stdin]) > 1:
-        print(
+        _error(
             "Error: the markdown file, --content and --stdin are mutually "
             "exclusive; choose one content source."
         )
         return 1
     if not file_path and not args.title:
-        print("Error: Provide a markdown file or --title to create a page.")
+        _error("Error: Provide a markdown file or --title to create a page.")
         return 1
     return _do_page_create(args, file_path=file_path)
 
@@ -624,7 +635,7 @@ def _do_page_create(args, file_path=None):  # pragma: no cover
         print(f"  Status: {result.get('status', 'draft')}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -634,7 +645,7 @@ def _do_page_update(args):  # pragma: no cover
     """Update an existing WordPress page."""
     try:
         if args.stdin and args.content is not None:
-            print("Error: --content and --stdin are mutually exclusive.")
+            _error("Error: --content and --stdin are mutually exclusive.")
             return 1
         if args.stdin:
             # Read the content before the site prompt can touch stdin.
@@ -662,7 +673,7 @@ def _do_page_update(args):  # pragma: no cover
         print(f"Page {args.id} updated successfully!")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -683,7 +694,7 @@ def _do_page_delete(args):  # pragma: no cover
             print(f"Page {args.id} moved to trash.")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -707,7 +718,7 @@ def _do_user_list(args):  # pragma: no cover
         print(output, end="")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -716,8 +727,6 @@ def _do_user_list(args):  # pragma: no cover
 def _do_user_create(args):  # pragma: no cover
     """Create a new WordPress user."""
     try:
-        client = WPApiClient.from_config(site_name=args.site)
-
         # Password acquisition: --password-stdin, else a generated strong
         # random password that is never displayed or stored. The operator
         # handling a credential is the anti-pattern here — the blessed flow
@@ -725,13 +734,23 @@ def _do_user_create(args):  # pragma: no cover
         # their own password via a one-time link (mirroring wp-admin).
         generated = False
         if getattr(args, "password_stdin", False):
-            new_password = sys.stdin.readline().rstrip("\n")
-            if not new_password:
-                print("Error: Password cannot be empty.")
+            # Read the password before anything else can touch stdin. With
+            # stdin spoken for, an interactive site prompt cannot be
+            # answered (#92).
+            new_password = read_password_stdin()
+            try:
+                client = WPApiClient.from_config(site_name=args.site)
+            except EOFError:
+                _error(
+                    "Error: --password-stdin uses standard input for the "
+                    "password, so a site cannot be chosen interactively. "
+                    "Pass --site <name>."
+                )
                 return 1
         else:
             new_password = generate_password()
             generated = True
+            client = WPApiClient.from_config(site_name=args.site)
 
         result = create_user(
             client,
@@ -778,6 +797,9 @@ def _do_user_create(args):  # pragma: no cover
             file=sys.stderr,
         )
         return 0
+    except ValueError as e:
+        _error(f"Error: {e}")
+        return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
 
@@ -800,7 +822,7 @@ def _do_user_update(args):  # pragma: no cover
         print(f"  Email:        {result.get('email', '')}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -812,7 +834,7 @@ def _do_user_delete(args):  # pragma: no cover
         client = WPApiClient.from_config(site_name=args.site)
 
         if args.reassign is None:
-            print(
+            _error(
                 "Warning: No --reassign specified. "
                 "Posts by this user will be deleted permanently."
             )
@@ -828,7 +850,7 @@ def _do_user_delete(args):  # pragma: no cover
             print(f"Unexpected response: {result}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -842,7 +864,7 @@ def _do_user_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -859,7 +881,7 @@ def _do_user_set_role(args):  # pragma: no cover
         print(f"User {args.id} role set to: {roles}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -882,7 +904,7 @@ def _do_media_list(args):  # pragma: no cover
         )
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -896,7 +918,7 @@ def _do_media_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -922,7 +944,7 @@ def _do_media_import(args):  # pragma: no cover
             print(f"URL: {source_url}")
         return 0
     except (FileNotFoundError, ValueError) as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -939,7 +961,7 @@ def _do_media_delete(args):  # pragma: no cover
             print(f"Media {args.id} moved to trash.")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -962,7 +984,7 @@ def _do_api_discover(args):  # pragma: no cover
             rows = list_namespaces(client)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -976,7 +998,7 @@ def _do_block_list(args):  # pragma: no cover
         rows = list_blocks(client, namespace=args.namespace)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -990,7 +1012,7 @@ def _do_block_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1005,7 +1027,7 @@ def _do_theme_list(args):  # pragma: no cover
         rows = list_themes(client, status=status)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1019,7 +1041,7 @@ def _do_theme_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1033,7 +1055,7 @@ def _do_taxonomy_list(args):  # pragma: no cover
         rows = list_taxonomies(client)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1047,7 +1069,7 @@ def _do_taxonomy_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1061,7 +1083,7 @@ def _do_post_type_list(args):  # pragma: no cover
         rows = list_post_types(client)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1075,7 +1097,7 @@ def _do_post_type_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1089,7 +1111,7 @@ def _do_plugin_list(args):  # pragma: no cover
         rows = list_plugins(client, status=args.status, search=args.search)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1103,7 +1125,7 @@ def _do_plugin_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1122,7 +1144,7 @@ def _do_plugin_toggle(action_func, action_label):  # pragma: no cover
             )
             return 0
         except ValueError as e:
-            print(f"Error: {e}")
+            _error(f"Error: {e}")
             return 1
         except (WPApiError, WPConnectionError, WPTimeoutError) as e:
             return _handle_api_error(e)
@@ -1152,7 +1174,7 @@ def _do_menu_list(args):  # pragma: no cover
             return 0
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1166,7 +1188,7 @@ def _do_menu_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1182,7 +1204,7 @@ def _do_menu_create(args):  # pragma: no cover
         print(f"  Name: {result.get('name')}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1196,7 +1218,7 @@ def _do_menu_delete(args):  # pragma: no cover
         print(f"Menu {args.id} deleted permanently (menus cannot be trashed).")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1211,7 +1233,7 @@ def _do_menu_item_list(args):  # pragma: no cover
         rows = list_menu_items(client, menu=menu)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1237,7 +1259,7 @@ def _do_menu_item_add(args):  # pragma: no cover
         print(f"  ID:   {result.get('id')}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1260,7 +1282,7 @@ def _do_menu_item_update(args):  # pragma: no cover
         print(f"Menu item {args.id} updated successfully!")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1274,7 +1296,7 @@ def _do_menu_item_delete(args):  # pragma: no cover
         print(f"Menu item {args.id} deleted permanently.")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1287,7 +1309,7 @@ def _do_menu_location_list(args):  # pragma: no cover
         rows = list_menu_locations(client)
         return _format_list_output(rows, MENU_LOCATION_FIELDS, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1301,7 +1323,7 @@ def _do_option_list(args):  # pragma: no cover
         rows = list_settings(client)
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1317,7 +1339,7 @@ def _do_option_get(args):  # pragma: no cover
         print(_format_get_output(value, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1332,7 +1354,7 @@ def _do_option_update(args):  # pragma: no cover
         print(f"  New value: {new_value!r}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1352,7 +1374,7 @@ def _do_sidebar_list(args):  # pragma: no cover
             return 0
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1372,7 +1394,7 @@ def _do_widget_list(args):  # pragma: no cover
             return 0
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1386,7 +1408,7 @@ def _do_widget_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1402,7 +1424,7 @@ def _do_widget_update(args):  # pragma: no cover
         print(f"Widget {args.id} updated successfully!")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1416,7 +1438,7 @@ def _do_widget_deactivate(args):  # pragma: no cover
         print(f"Widget {args.id} moved to the inactive sidebar (settings kept).")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1436,7 +1458,7 @@ def _do_widget_delete(args):  # pragma: no cover
             )
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1460,7 +1482,7 @@ def _do_comment_list(args):  # pragma: no cover
         )
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1474,7 +1496,7 @@ def _do_comment_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1498,7 +1520,7 @@ def _do_comment_create(args):  # pragma: no cover
         print(f"  Status: {result.get('status', '')}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1521,7 +1543,7 @@ def _do_comment_update(args):  # pragma: no cover
         print(f"Comment {args.id} updated successfully!")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1541,7 +1563,7 @@ def _do_comment_delete(args):  # pragma: no cover
             print(f"Comment {args.id} moved to trash.")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1558,7 +1580,7 @@ def _do_comment_moderation(action_func, action_label):  # pragma: no cover
             print(f"Comment {args.id} {action_label} (status: {status}).")
             return 0
         except ValueError as e:
-            print(f"Error: {e}")
+            _error(f"Error: {e}")
             return 1
         except (WPApiError, WPConnectionError, WPTimeoutError) as e:
             return _handle_api_error(e)
@@ -1590,7 +1612,7 @@ def _do_comment_trash(args):  # pragma: no cover
         print(f"Comment {args.id} moved to trash.")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1615,7 +1637,7 @@ def _do_comment_count(args):  # pragma: no cover
             print(f"{s + ':':<{width}} {n}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1641,7 +1663,7 @@ def _do_term_list(args):  # pragma: no cover
         )
         return _format_list_output(rows, fields, args)
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1655,7 +1677,7 @@ def _do_term_get(args):  # pragma: no cover
         print(_format_get_output(row, args.format, args.raw))
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1678,7 +1700,7 @@ def _do_term_create(args):  # pragma: no cover
         print(f"  Name: {result.get('name', args.name)}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1701,7 +1723,7 @@ def _do_term_update(args):  # pragma: no cover
         print(f"Term {args.id} updated successfully!")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
@@ -1718,7 +1740,7 @@ def _do_term_delete(args):  # pragma: no cover
             print(f"Unexpected response: {result}")
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        _error(f"Error: {e}")
         return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)

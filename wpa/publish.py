@@ -39,7 +39,8 @@ def parse_markdown(filepath, stream=None):
         if not text.strip():
             print(
                 "Error: '-' was given as the markdown file but standard input "
-                "was empty. Pipe a markdown document with YAML frontmatter in."
+                "was empty. Pipe a markdown document with YAML frontmatter in.",
+                file=sys.stderr,
             )
             sys.exit(1)
         post = frontmatter.loads(text)
@@ -47,13 +48,13 @@ def parse_markdown(filepath, stream=None):
         source = filepath
         path = Path(filepath)
         if not path.exists():
-            print(f"Error: File not found: {filepath}")
+            print(f"Error: File not found: {filepath}", file=sys.stderr)
             sys.exit(1)
         post = frontmatter.load(path)
 
     title = post.get("title")
     if not title:
-        print(f"Error: Frontmatter must include 'title' in {source}")
+        print(f"Error: Frontmatter must include 'title' in {source}", file=sys.stderr)
         sys.exit(1)
 
     slug = post.get("slug", "")
@@ -62,7 +63,8 @@ def parse_markdown(filepath, stream=None):
     if status not in VALID_STATUSES:
         print(
             f"Error: Invalid status '{status}' in {source}. "
-            f"Must be one of: {', '.join(sorted(VALID_STATUSES))}"
+            f"Must be one of: {', '.join(sorted(VALID_STATUSES))}",
+            file=sys.stderr,
         )
         sys.exit(1)
 
@@ -180,13 +182,10 @@ def publish_page(
         print(f"  Edit URL: {edit_url}")
         return 0
     except WPApiError as e:
-        print(f"Error: WordPress API returned {e.status_code}")
-        print(f"  Code:    {e.code}")
-        print(f"  Message: {e.message}")
+        print(f"Error: WordPress API returned {e.status_code}", file=sys.stderr)
+        print(f"  Code:    {e.code}", file=sys.stderr)
+        print(f"  Message: {e.message}", file=sys.stderr)
         return 1
-    except WPConnectionError as e:
-        print(f"Error: {e}")
-        return 1
-    except WPTimeoutError as e:
-        print(f"Error: {e}")
+    except (WPConnectionError, WPTimeoutError) as e:
+        print(f"Error: {e}", file=sys.stderr)
         return 1

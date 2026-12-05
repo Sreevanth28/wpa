@@ -107,7 +107,7 @@ class TestPostCreateStdin:
             ["post", "create", "--title", "T", "--stdin", "--content", "<p>x</p>"]
         )
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_stdin_and_file_are_mutually_exclusive(
@@ -118,21 +118,21 @@ class TestPostCreateStdin:
         _pipe(monkeypatch, "<p>Hello</p>")
         result = main(["post", "create", "--stdin", "--file", str(md)])
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_title_is_still_required(self, client, monkeypatch, capsys):
         _pipe(monkeypatch, "<p>Hello</p>")
         result = main(["post", "create", "--stdin"])
         assert result == 1
-        assert "--title" in capsys.readouterr().out
+        assert "--title" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_empty_stdin_creates_nothing(self, client, monkeypatch, capsys):
         _pipe(monkeypatch, "")
         result = main(["post", "create", "--title", "My Post", "--stdin"])
         assert result == 1
-        assert "standard input was empty" in capsys.readouterr().out
+        assert "standard input was empty" in capsys.readouterr().err
         client.post.assert_not_called()
 
 
@@ -148,7 +148,7 @@ class TestStdinUntouchedWithoutFlag:
         md.write_text("---\ntitle: From file\n---\nBody\n")
         result = main(["post", "create", "--file", str(md), "--content", "<p>x</p>"])
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
 
@@ -173,5 +173,5 @@ class TestStdinWithInteractiveSiteSelection:
             result = main(["post", "create", "--title", "My Post", "--stdin"])
 
         assert result == 1
-        assert "--site" in capsys.readouterr().out
+        assert "--site" in capsys.readouterr().err
         request.assert_not_called()

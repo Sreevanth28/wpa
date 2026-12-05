@@ -71,7 +71,8 @@ def create_site_config(site_name=None):
 
     if not validate_site_name(site_name):
         print(
-            f"Error: Invalid site name '{site_name}'. Use alphanumeric characters and hyphens only."
+            f"Error: Invalid site name '{site_name}'. Use alphanumeric characters and hyphens only.",
+            file=sys.stderr,
         )
         sys.exit(1)
 
@@ -101,17 +102,18 @@ def create_site_config(site_name=None):
             )
             break
         print(
-            "Error: URL must start with https:// (HTTP allowed only for private/LAN addresses)"
+            "Error: URL must start with https:// (HTTP allowed only for private/LAN addresses)",
+            file=sys.stderr,
         )
 
     wp_user = input("WP_USER: ").strip()
     if not wp_user:
-        print("Error: WP_USER cannot be empty.")
+        print("Error: WP_USER cannot be empty.", file=sys.stderr)
         sys.exit(1)
 
     wp_password = getpass.getpass("WP_APP_PASSWORD: ")
     if not wp_password:
-        print("Error: WP_APP_PASSWORD cannot be empty.")
+        print("Error: WP_APP_PASSWORD cannot be empty.", file=sys.stderr)
         sys.exit(1)
 
     admin_path = input("WP_ADMIN_PATH (default: wp-admin): ").strip()
@@ -154,7 +156,8 @@ def migrate_repo_env():
 
     if not validate_site_name(site_name):
         print(
-            f"Error: Invalid site name '{site_name}'. Use alphanumeric characters and hyphens only."
+            f"Error: Invalid site name '{site_name}'. Use alphanumeric characters and hyphens only.",
+            file=sys.stderr,
         )
         return None
 
@@ -194,10 +197,10 @@ def resolve_config(site_name=None):
         config_dir = get_config_dir()
         env_path = config_dir / site_name / ".env"
         if not env_path.exists():
-            print(f"Error: No config found for site '{site_name}'.")
+            print(f"Error: No config found for site '{site_name}'.", file=sys.stderr)
             available = list_sites()
             if available:
-                print(f"Available sites: {', '.join(available)}")
+                print(f"Available sites: {', '.join(available)}", file=sys.stderr)
             sys.exit(1)
         return _load_env(env_path)
 
@@ -252,7 +255,8 @@ def _load_env(env_path):
 
     if not all([site_url, user, password]):
         print(
-            f"Error: WP_SITE_URL, WP_USER, and WP_APP_PASSWORD must all be set in {env_path}"
+            f"Error: WP_SITE_URL, WP_USER, and WP_APP_PASSWORD must all be set in {env_path}",
+            file=sys.stderr,
         )
         sys.exit(1)
 
@@ -265,7 +269,8 @@ def _load_env(env_path):
             )
         else:
             print(
-                "Error: WP_SITE_URL must use HTTPS to protect credentials in transit."
+                "Error: WP_SITE_URL must use HTTPS to protect credentials in transit.",
+                file=sys.stderr,
             )
             sys.exit(1)
 

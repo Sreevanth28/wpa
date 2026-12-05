@@ -89,18 +89,18 @@ class TestParseMarkdownFromStdin:
         with pytest.raises(SystemExit) as exc:
             parse_markdown("-", stream=io.StringIO("  \n"))
         assert exc.value.code == 1
-        assert "standard input was empty" in capsys.readouterr().out
+        assert "standard input was empty" in capsys.readouterr().err
 
     def test_missing_title_names_standard_input(self, capsys):
         with pytest.raises(SystemExit):
             parse_markdown("-", stream=io.StringIO("---\nslug: x\n---\nBody\n"))
-        assert "standard input" in capsys.readouterr().out
+        assert "standard input" in capsys.readouterr().err
 
     def test_invalid_status_names_standard_input(self, capsys):
         text = "---\ntitle: T\nstatus: bogus\n---\nBody\n"
         with pytest.raises(SystemExit):
             parse_markdown("-", stream=io.StringIO(text))
-        assert "standard input" in capsys.readouterr().out
+        assert "standard input" in capsys.readouterr().err
 
     def test_a_file_named_by_path_does_not_read_stdin(self, monkeypatch, tmp_path):
         monkeypatch.setattr("sys.stdin", _ExplodingStdin())
@@ -134,7 +134,7 @@ class TestPostCreateFileDash:
         _pipe(monkeypatch, MARKDOWN)
         result = main(["post", "create", "--file", "-", "--stdin"])
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_multiple_sites_without_site_flag_is_a_clear_error(
@@ -143,7 +143,7 @@ class TestPostCreateFileDash:
         _pipe(monkeypatch, MARKDOWN)
         result = main(["post", "create", "--file", "-"])
         assert result == 1
-        assert "--site" in capsys.readouterr().out
+        assert "--site" in capsys.readouterr().err
         two_sites.assert_not_called()
 
 
@@ -174,14 +174,14 @@ class TestPostUpdateStdin:
         _pipe(monkeypatch, "<p>x</p>")
         result = main(["post", "update", "42", "--stdin", "--content", "<p>y</p>"])
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_empty_stdin_updates_nothing(self, client, monkeypatch, capsys):
         _pipe(monkeypatch, "")
         result = main(["post", "update", "42", "--stdin"])
         assert result == 1
-        assert "standard input was empty" in capsys.readouterr().out
+        assert "standard input was empty" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_content_flag_does_not_read_stdin(self, client, monkeypatch):
@@ -194,7 +194,7 @@ class TestPostUpdateStdin:
         _pipe(monkeypatch, "<p>x</p>")
         result = main(["post", "update", "42", "--stdin"])
         assert result == 1
-        assert "--site" in capsys.readouterr().out
+        assert "--site" in capsys.readouterr().err
         two_sites.assert_not_called()
 
 
@@ -216,14 +216,14 @@ class TestPageUpdateStdin:
         _pipe(monkeypatch, "<p>x</p>")
         result = main(["page", "update", "7", "--stdin", "--content", "<p>y</p>"])
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_empty_stdin_updates_nothing(self, client, monkeypatch, capsys):
         _pipe(monkeypatch, "\n")
         result = main(["page", "update", "7", "--stdin"])
         assert result == 1
-        assert "standard input was empty" in capsys.readouterr().out
+        assert "standard input was empty" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_content_flag_does_not_read_stdin(self, client, monkeypatch):
@@ -236,7 +236,7 @@ class TestPageUpdateStdin:
         _pipe(monkeypatch, "<p>x</p>")
         result = main(["page", "update", "7", "--stdin"])
         assert result == 1
-        assert "--site" in capsys.readouterr().out
+        assert "--site" in capsys.readouterr().err
         two_sites.assert_not_called()
 
 
@@ -259,14 +259,14 @@ class TestPageCreateStdin:
         _pipe(monkeypatch, "<p>x</p>")
         result = main(["page", "create", "--stdin"])
         assert result == 1
-        assert "--title" in capsys.readouterr().out
+        assert "--title" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_empty_stdin_creates_nothing(self, client, monkeypatch, capsys):
         _pipe(monkeypatch, "")
         result = main(["page", "create", "--title", "About", "--stdin"])
         assert result == 1
-        assert "standard input was empty" in capsys.readouterr().out
+        assert "standard input was empty" in capsys.readouterr().err
         client.post.assert_not_called()
 
     @pytest.mark.parametrize(
@@ -283,7 +283,7 @@ class TestPageCreateStdin:
         _pipe(monkeypatch, "<p>x</p>")
         result = main(["page", "create", "--title", "About", "--stdin", *extra])
         assert result == 1
-        assert "mutually exclusive" in capsys.readouterr().out
+        assert "mutually exclusive" in capsys.readouterr().err
         client.post.assert_not_called()
 
     @pytest.mark.parametrize("file_args", [["-"], ["--file", "-"]])
@@ -315,7 +315,7 @@ class TestPageCreateStdin:
         _pipe(monkeypatch, MARKDOWN)
         result = main(args)
         assert result == 1
-        assert "--site" in capsys.readouterr().out
+        assert "--site" in capsys.readouterr().err
         two_sites.assert_not_called()
 
 
@@ -337,5 +337,5 @@ class TestPublishDash:
         _pipe(monkeypatch, MARKDOWN)
         result = main(["publish", "-"])
         assert result == 1
-        assert "--site" in capsys.readouterr().out
+        assert "--site" in capsys.readouterr().err
         two_sites.assert_not_called()
