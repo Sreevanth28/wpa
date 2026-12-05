@@ -74,8 +74,8 @@ class TestPasswordStdinWithInteractiveSiteSelection:
 
         assert result == 1
         captured = capsys.readouterr()
-        assert "--site" in captured.out
-        assert "--password-stdin" in captured.out
+        assert "--site" in captured.err
+        assert "--password-stdin" in captured.err
         request.assert_not_called()
 
     def test_password_never_echoed(self, two_sites, monkeypatch, capsys):
@@ -127,7 +127,7 @@ class TestPasswordReadBeforeSiteSelection:
             result = main([*CREATE, "--password-stdin"])
 
         assert result == 1
-        assert "Password cannot be empty" in capsys.readouterr().out
+        assert "Password cannot be empty" in capsys.readouterr().err
         from_config.assert_not_called()
 
     def test_without_flag_stdin_is_untouched(self, monkeypatch):
