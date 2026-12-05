@@ -1,5 +1,129 @@
 # Release Notes
 
+## v0.13.0 — Output and Input Hygiene: Errors on stderr, More stdin (2026-12-05)
+
+The four stdout/stdin follow-ups left over from v0.12.0 (PRD Phase 7.4).
+Where v0.12.0 moved the informational diagnostics off stdout, this release
+finishes the job: error messages and the interactive site menu now go to
+stderr too, and every command that takes content can take it from a pipe.
+
+**This is a minor release because error output moves.** A script that read
+`Error:` lines from captured stdout must read stderr instead. Exit codes
+are unchanged. See [Behaviour changes](#behaviour-changes) below.
+
+On PyPI as [wpa 0.13.0](https://pypi.org/project/wpa/0.13.0/) —
+`pip install --upgrade wpa`.
+
+### Error messages go to stderr (#94)
+
+```bash
+ID=$(wpa post list --status draft --ids)      # $ID never holds error text
+wpa post get 999 2>/dev/null                  # now silences the error
+```
+
+Every `Error: …` message, and its continuation lines (the API `Code:` /
+`Message:` detail, the `Available sites:` hint after a missing site), is
+printed to stderr, as wp-cli does. That covers API, connection and timeout
+errors, argument validation, site configuration errors, and `publish`. The
+`Warning: No --reassign specified…` line from `user delete` moves with
+them. Success output and data stay on stdout. A test now fails on any new
+`print("Error…")` or `print("Warning…")` without a `file=` argument, so the
+rule holds for commands added later.
+
+### The site-selection menu goes to stderr (#98)
+
+```bash
+wpa theme list --format json > themes.json   # with 2+ sites and no --site
+```
+
+With more than one site configured and `--site` omitted, the
+`Available sites:` menu, the `Select site number:` prompt and the
+out-of-range retry message were printed to stdout. Redirect stdout and the
+menu vanished: the command looked hung, waiting for an answer to a prompt
+nobody could see. All three now go to stderr, so the prompt stays on the
+terminal and the redirected output is clean JSON. Piping a site number in
+(`echo 1 | wpa …`) still works.
+
+### `user create --password-stdin` with several sites (#92)
+
+```bash
+printf '%s\n' "$PW" | wpa user create --site mysite \
+  --username jdoe --email jdoe@example.com --role author --password-stdin
+```
+
+The password is now read before the site is resolved. Previously, with
+several sites and no `--site`, the site prompt consumed the piped password
+as its answer and the command crashed with a traceback. Now `--site` works
+as expected, and leaving it out gives a one-line error asking for it,
+without the password ever being echoed or sent.
+
+### More stdin content input (#95)
+
+```bash
+render-html | wpa post update 42 --site mysite --stdin
+render-html | wpa page create --site mysite --title "About" --stdin
+cat post.md | wpa post create --site mysite --file -
+cat page.md | wpa page create --site mysite -
+cat page.md | wpa publish --site mysite -
+```
+
+Two shapes, kept distinct:
+
+- **`--stdin`** reads raw HTML content. New on `post update`, `page update`
+  and `page create`, joining `post create --stdin` from v0.12.0. It is
+  mutually exclusive with `--content` (and with a markdown file).
+- **`-` as the markdown file** reads a full markdown document, YAML
+  frontmatter included, from stdin: `post create --file -`, `page create -`
+  (or `--file -`), and `publish -`. This matches wp-cli's `wp post create -`.
+
+Same rules as `post create --stdin`: empty input is an error and nothing is
+created or updated; stdin is read before the site is resolved; and with
+several sites, pass `--site`, since stdin cannot also answer the site
+prompt. Leaving it out gives a one-line error instead of a traceback.
+
+### Behaviour changes
+
+- **Every `Error:` message moves from stdout to stderr**, as does the
+  `user delete` "No --reassign specified" warning. Scripts that captured
+  errors from stdout must read stderr. Exit codes are unchanged.
+- The multi-site menu, `Select site number:` prompt and
+  `Please enter a number between 1 and N.` message move from stdout to
+  stderr.
+- `user create --password-stdin` with several sites and no `--site` exits 1
+  with a one-line error instead of an `EOFError` traceback. `user create`
+  also reports any other invalid input as `Error: …` with exit 1 instead of
+  a traceback.
+- `post create --file <path>` and `page create <file>` parse the markdown
+  file before resolving the site, so a bad file is reported before a
+  missing or invalid site config. Exit code unchanged (1).
+- Reworded messages: the `post create --stdin` multi-site error now reads
+  `Error: standard input carries the content, so a site cannot be chosen
+  interactively. Pass --site <name>.`; the empty-stdin error says "Pipe
+  the content in" instead of "Pipe the post content in"; `page create`'s
+  mutual-exclusion error names the markdown file, `--content` and
+  `--stdin`.
+
+### Release audit and process
+
+Found during this release and filed rather than folded in:
+[#102](https://github.com/cadentdev/wpa/issues/102) (first-run site setup
+and `.env` migration prompts still write to stdout),
+[#104](https://github.com/cadentdev/wpa/issues/104) (`--debug` rejected by
+`user list/create/update/delete` and `publish`),
+[#106](https://github.com/cadentdev/wpa/issues/106) (empty list results
+print prose even with `--format json` or `csv`),
+[#107](https://github.com/cadentdev/wpa/issues/107) (delete commands
+report an unexpected response on stdout and exit 0), and
+[#108](https://github.com/cadentdev/wpa/issues/108) (`post update` /
+`page update` cannot take a markdown file).
+
+All four issues on the v0.13.0 milestone shipped.
+
+`wpa user application-password` (#74) moves to v0.14.0 (PRD Phase 7.5),
+its own small, sharply-audited release.
+
+981 tests, 98% coverage.
+
 ## v0.12.0 — CLI Polish: Scriptable Output, `--raw`, and stdin (2026-11-17)
 
 A scripting-reliability release. No new command groups: every change here
