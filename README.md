@@ -443,8 +443,8 @@ wpa --version
 | Configs | `--site` flag | Behavior |
 |---------|---------------|----------|
 | 0 | No | Prompts to create a new config |
-| 1 | No | Uses the single config automatically |
-| 2+ | No | Prompts to select from list |
+| 1 | No | Uses the single config automatically (`Using site:` notice on stderr) |
+| 2+ | No | Prompts to select from list (menu and prompt on stderr, so stdout stays clean when redirected) |
 | Any | Yes | Uses the named config (error if not found) |
 
 ### Markdown file format
