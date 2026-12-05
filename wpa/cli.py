@@ -153,6 +153,7 @@ from wpa.user import (
     generate_password,
     get_user,
     list_users,
+    read_password_stdin,
     set_role,
     update_user,
 )
@@ -649,8 +650,6 @@ def _do_user_list(args):  # pragma: no cover
 def _do_user_create(args):  # pragma: no cover
     """Create a new WordPress user."""
     try:
-        client = WPApiClient.from_config(site_name=args.site)
-
         # Password acquisition: --password-stdin, else a generated strong
         # random password that is never displayed or stored. The operator
         # handling a credential is the anti-pattern here — the blessed flow
@@ -658,13 +657,23 @@ def _do_user_create(args):  # pragma: no cover
         # their own password via a one-time link (mirroring wp-admin).
         generated = False
         if getattr(args, "password_stdin", False):
-            new_password = sys.stdin.readline().rstrip("\n")
-            if not new_password:
-                print("Error: Password cannot be empty.")
+            # Read the password before anything else can touch stdin. With
+            # stdin spoken for, an interactive site prompt cannot be
+            # answered (#92).
+            new_password = read_password_stdin()
+            try:
+                client = WPApiClient.from_config(site_name=args.site)
+            except EOFError:
+                print(
+                    "Error: --password-stdin uses standard input for the "
+                    "password, so a site cannot be chosen interactively. "
+                    "Pass --site <name>."
+                )
                 return 1
         else:
             new_password = generate_password()
             generated = True
+            client = WPApiClient.from_config(site_name=args.site)
 
         result = create_user(
             client,
@@ -711,6 +720,9 @@ def _do_user_create(args):  # pragma: no cover
             file=sys.stderr,
         )
         return 0
+    except ValueError as e:
+        print(f"Error: {e}")
+        return 1
     except (WPApiError, WPConnectionError, WPTimeoutError) as e:
         return _handle_api_error(e)
 
