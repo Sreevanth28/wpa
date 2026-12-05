@@ -235,7 +235,7 @@ class TestPublishPage:
         result = publish_page(mock_client, "Title", "slug", "draft", "<p>Content</p>")
 
         assert result == 1
-        output = capsys.readouterr().out
+        output = capsys.readouterr().err
         assert "403" in output
         assert "rest_forbidden" in output
 
@@ -248,7 +248,7 @@ class TestPublishPage:
         result = publish_page(mock_client, "Title", "slug", "draft", "<p>Content</p>")
 
         assert result == 1
-        output = capsys.readouterr().out
+        output = capsys.readouterr().err
         assert "500" in output
         assert "Internal Server Error" in output
 
@@ -261,7 +261,7 @@ class TestPublishPage:
         result = publish_page(mock_client, "Title", "slug", "draft", "<p>Content</p>")
 
         assert result == 1
-        output = capsys.readouterr().out
+        output = capsys.readouterr().err
         assert "Could not connect" in output
 
     def test_timeout_returns_one(self, mock_client, capsys):
@@ -273,7 +273,7 @@ class TestPublishPage:
         result = publish_page(mock_client, "Title", "slug", "draft", "<p>Content</p>")
 
         assert result == 1
-        output = capsys.readouterr().out
+        output = capsys.readouterr().err
         assert "timed out" in output
 
     def test_custom_admin_path_in_edit_url(self, mock_client, capsys):
@@ -538,7 +538,7 @@ class TestResolveConfig:
         """resolve_config shows available sites when named site not found."""
         with pytest.raises(SystemExit):
             resolve_config(site_name="nonexistent")
-        output = capsys.readouterr().out
+        output = capsys.readouterr().err
         assert "demo" in output
 
     def test_single_site_auto_selected(self, single_site, monkeypatch, capsys):

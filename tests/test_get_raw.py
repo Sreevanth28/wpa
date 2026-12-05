@@ -204,7 +204,7 @@ class TestGetRawCli:
     def test_api_error_is_reported_not_raised(self, client, capsys):
         client.get.side_effect = WPApiError(404, "rest_no_route", "No route")
         assert main(["block", "get", "core/nope", "--raw"]) == 1
-        assert "rest_no_route" in capsys.readouterr().out
+        assert "rest_no_route" in capsys.readouterr().err
 
 
 class TestOptionGetRaw:
