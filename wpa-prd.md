@@ -1,10 +1,10 @@
 # WPA — Product Requirements Document
 
 **Product:** WPA (WordPress Automation)
-**Version:** PRD v1.7
+**Version:** PRD v1.8
 **Date:** 2026-12-05
 **Author:** Neil Johnson, Cadent Creative
-**Current release:** v0.12.0
+**Current release:** v0.13.0
 **Repository:** [github.com/cadentdev/wpa](https://github.com/cadentdev/wpa)
 **PyPI:** [pypi.org/project/wpa](https://pypi.org/project/wpa/)
 **License:** MIT
@@ -238,13 +238,13 @@ These are the quality bars every release meets (folded in from the retired devel
 
 ## 6. Command structure
 
-### 6.1 Implemented commands (v0.12.0)
+### 6.1 Implemented commands (v0.13.0)
 
 **Content publishing**
 
 | Command | Description |
 |---|---|
-| `wpa publish <file.md>` | Publish a markdown file as a WordPress page. `--author` flag or `author:` frontmatter attributes the page (v0.9.0). `-` reads the markdown from standard input (#95) |
+| `wpa publish <file.md>` | Publish a markdown file as a WordPress page. `--author` flag or `author:` frontmatter attributes the page (v0.9.0). `-` reads the markdown from standard input (v0.13.0) |
 
 **Posts** (Tier 1, shipped v0.6.0)
 
@@ -252,8 +252,8 @@ These are the quality bars every release meets (folded in from the retired devel
 |---|---|
 | `wpa post list` | List posts with `--status`, `--author`, `--category`, `--tag`, `--search`, `--orderby`, `--order`, `--per-page` |
 | `wpa post get <id>` | Get a single post by ID |
-| `wpa post create` | Create a post from CLI flags (`--title`, `--content`, `--status`, `--author`, `--category`, `--tag`, `--featured-media`) or from a markdown file with `--file` (v0.8.2); CLI flags override frontmatter. `--stdin` reads HTML content from standard input (v0.12.0); `--file -` reads the markdown document from standard input (#95); `--content`, `--file` and `--stdin` are mutually exclusive |
-| `wpa post update <id>` | Update post fields. `--stdin` reads the new HTML content from standard input (#95); mutually exclusive with `--content` |
+| `wpa post create` | Create a post from CLI flags (`--title`, `--content`, `--status`, `--author`, `--category`, `--tag`, `--featured-media`) or from a markdown file with `--file` (v0.8.2); CLI flags override frontmatter. `--stdin` reads HTML content from standard input (v0.12.0); `--file -` reads the markdown document from standard input (v0.13.0); `--content`, `--file` and `--stdin` are mutually exclusive |
+| `wpa post update <id>` | Update post fields. `--stdin` reads the new HTML content from standard input (v0.13.0); mutually exclusive with `--content` |
 | `wpa post delete <id>` | Trash or `--force` delete a post |
 
 **Pages** (Tier 1, shipped v0.6.0)
@@ -262,9 +262,9 @@ These are the quality bars every release meets (folded in from the retired devel
 |---|---|
 | `wpa page list` | List pages with `--status`, `--search`, `--parent`, `--orderby`, `--order` |
 | `wpa page get <id>` | Get a single page by ID |
-| `wpa page create <file.md>` | Create a page from a markdown file with frontmatter (positional or `--file`; since v0.8.2 metadata flags like `--parent`/`--author` apply and override frontmatter). `-` reads the markdown from standard input (#95) |
-| `wpa page create --title --content` | Create a page from CLI flags. `--stdin` reads the HTML content from standard input (#95); a markdown file, `--content` and `--stdin` are mutually exclusive |
-| `wpa page update <id>` | Update page fields. `--stdin` reads the new HTML content from standard input (#95); mutually exclusive with `--content` |
+| `wpa page create <file.md>` | Create a page from a markdown file with frontmatter (positional or `--file`; since v0.8.2 metadata flags like `--parent`/`--author` apply and override frontmatter). `-` reads the markdown from standard input (v0.13.0) |
+| `wpa page create --title --content` | Create a page from CLI flags. `--stdin` reads the HTML content from standard input (v0.13.0); a markdown file, `--content` and `--stdin` are mutually exclusive |
+| `wpa page update <id>` | Update page fields. `--stdin` reads the new HTML content from standard input (v0.13.0); mutually exclusive with `--content` |
 | `wpa page delete <id>` | Trash or `--force` delete a page |
 
 **Users** (shipped v0.5.0, extended v0.6.0, v0.7.0, and v0.8.1)
@@ -520,16 +520,17 @@ Shipped in v0.8.0 (2026-04-15). See `RELEASE-NOTES.md` for full notes including 
 | `post create --stdin` | Shipped v0.12.0 (#57) — HTML content from standard input |
 | Follow-ups | #92, #94, #95, #98 — remaining stdout/stdin hygiene, scheduled for v0.13.0 (Phase 7.4) |
 
-### Phase 7.4: Output and input hygiene (v0.13.0)
+### Phase 7.4: Output and input hygiene (v0.13.0) — COMPLETE
 
-The stdout/stdin follow-ups left over from v0.12.0. A minor release, not a patch: moving error messages to stderr changes where existing output appears.
+**Shipped:** v0.13.0. The stdout/stdin follow-ups left over from v0.12.0. A minor release, not a patch: moving error messages to stderr changes where existing output appears.
 
 | Deliverable | Details |
 |---|---|
-| Error messages to stderr | #94 — every `Error:` message moves from stdout to stderr; exit codes unchanged |
-| Site-selection prompt to stderr | #98 — the multi-site menu and prompt stay visible when stdout is redirected |
-| `user create --password-stdin` ordering | #92 — read the password before site selection; a clean error instead of a traceback when `--site` is needed |
-| More stdin content input | #95 — `post update` / `page update --stdin`, plus the `page create -` and `post create --file -` shapes still to be decided |
+| Error messages to stderr | Shipped v0.13.0 (#94) — every `Error:` message moves from stdout to stderr; exit codes unchanged |
+| Site-selection prompt to stderr | Shipped v0.13.0 (#98) — the multi-site menu and prompt stay visible when stdout is redirected |
+| `user create --password-stdin` ordering | Shipped v0.13.0 (#92) — read the password before site selection; a clean error instead of a traceback when `--site` is needed |
+| More stdin content input | Shipped v0.13.0 (#95) — `--stdin` (raw HTML) on `post update`, `page update` and `page create`; `-` as the markdown file (frontmatter document on stdin) for `post create --file -`, `page create -` and `publish -` |
+| Follow-ups | #102, #104, #106, #107, #108 — filed during this release, unscheduled |
 
 ### Phase 7.5: Application passwords (v0.14.0)
 
