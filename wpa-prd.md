@@ -273,7 +273,7 @@ These are the quality bars every release meets (folded in from the retired devel
 |---|---|
 | `wpa user list` | List users with `--role`, `--search`, `--format`, `--fields` |
 | `wpa user get <id>` | Get a single user by ID (v0.7.0) |
-| `wpa user create` | Create user with `--username`, `--email`, `--role`. Generates a strong password (never displayed) unless `--password-stdin` supplies one; `--send-email` triggers WordPress's set-password email via the lost-password flow (v0.8.1; the `--password` flag was removed the same release) |
+| `wpa user create` | Create user with `--username`, `--email`, `--role`. Generates a strong password (never displayed) unless `--password-stdin` supplies one (read before site selection, so with several sites it needs `--site`; v0.13.0); `--send-email` triggers WordPress's set-password email via the lost-password flow (v0.8.1; the `--password` flag was removed the same release) |
 | `wpa user update <id>` | Update user fields |
 | `wpa user set-role <id> <role>` | Shortcut for role changes, wp-cli-compatible (v0.7.0) |
 | `wpa user delete <id>` | Delete user with `--reassign` |
