@@ -2,6 +2,7 @@
 
 import secrets
 import string
+import sys
 
 from wpa.api import build_endpoint
 
@@ -10,6 +11,28 @@ from wpa.api import build_endpoint
 # The nosec suppresses bandit B105 (this alphabet is not a credential).
 _PASSWORD_SYMBOLS = "!@#$%^*-_+="  # nosec B105
 _PASSWORD_ALPHABET = string.ascii_letters + string.digits + _PASSWORD_SYMBOLS
+
+
+def read_password_stdin(stream=None):
+    """Read a new user's password from the first line of standard input.
+
+    Only the trailing newline is removed; any other whitespace is part of
+    the password. Callers must read this before anything else can consume
+    stdin, such as the interactive site-selection prompt (#92).
+
+    Args:
+        stream: Text stream to read (default: sys.stdin).
+
+    Returns:
+        The password string.
+
+    Raises:
+        ValueError: If the first line is empty.
+    """
+    password = (stream or sys.stdin).readline().rstrip("\n")
+    if not password:
+        raise ValueError("Password cannot be empty.")
+    return password
 
 
 def generate_password(length=24):

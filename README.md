@@ -132,7 +132,8 @@ wpa user get 42 --site mysite
 wpa user create --site mysite --username jdoe --email jdoe@example.com \
   --role author --send-email
 
-# Create a user with an explicit password read from stdin
+# Create a user with an explicit password read from stdin (first line).
+# Pass --site: stdin cannot also answer the site-selection prompt
 printf '%s\n' "$USER_PASSWORD" | wpa user create --site mysite \
   --username jdoe --email jdoe@example.com --role author --password-stdin
 
