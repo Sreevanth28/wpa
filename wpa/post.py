@@ -169,7 +169,7 @@ def get_post(client, post_id, embed=False, raw=False):
 
 
 def read_stdin_content(stream=None):
-    """Read post content (HTML) from standard input.
+    """Read post or page content (HTML) from standard input.
 
     The text is returned exactly as received. Empty input is rejected:
     in a pipeline it almost always means the upstream command failed,
@@ -188,7 +188,7 @@ def read_stdin_content(stream=None):
     if not content.strip():
         raise ValueError(
             "--stdin was given but standard input was empty. "
-            "Pipe the post content in, e.g. "
+            "Pipe the content in, e.g. "
             "'echo \"<p>Hello</p>\" | wpa post create --title T --stdin'."
         )
     return content

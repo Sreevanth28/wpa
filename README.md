@@ -67,8 +67,16 @@ wpa post create --site mysite --file article.md --author 15 --categories 3,7
 # stdin cannot also answer the site-selection prompt
 echo "<p>Hello</p>" | wpa post create --site mysite --title "My Post" --stdin
 
+# Create a post from a markdown document piped in ('-' reads the
+# frontmatter and body from stdin, like `wp post create -`)
+generate-article | wpa post create --site mysite --file -
+
 # Update a post
 wpa post update 42 --site mysite --title "Updated Title" --status publish
+
+# Replace a post's content with HTML piped in (--content and --stdin are
+# mutually exclusive)
+render-html | wpa post update 42 --site mysite --stdin
 
 # Delete a post (moves to trash; use --force to permanently delete)
 wpa post delete 42 --site mysite
@@ -90,8 +98,16 @@ wpa page get 42 --site mysite
 wpa page create --site mysite pages/about.md
 wpa page create --site mysite --file pages/about.md --parent 12
 
+# Read the markdown document from stdin with '-' (positional or --file -)
+cat pages/about.md | wpa page create --site mysite -
+
 # Create a page from flags
 wpa page create --site mysite --title "About" --content "<p>About us</p>"
+
+# Or pipe the HTML in; a markdown file, --content and --stdin are mutually
+# exclusive, and stdin input needs --site (stdin cannot also answer the
+# site-selection prompt)
+echo "<p>About us</p>" | wpa page create --site mysite --title "About" --stdin
 
 # Publish shortcut (equivalent to wpa page create with markdown)
 wpa publish pages/your-page.md --site mysite
@@ -102,6 +118,9 @@ wpa publish pages/your-page.md --site mysite --author 15
 
 # Update a page
 wpa page update 42 --site mysite --title "New Title" --parent 10
+
+# Replace a page's content with HTML piped in
+render-html | wpa page update 42 --site mysite --stdin
 
 # Delete a page
 wpa page delete 42 --site mysite

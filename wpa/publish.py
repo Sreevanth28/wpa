@@ -11,32 +11,49 @@ from wpa.exceptions import WPApiError, WPConnectionError, WPTimeoutError
 VALID_STATUSES = {"draft", "publish", "pending", "private"}
 
 
-def parse_markdown(filepath):
+STDIN_PATH = "-"
+
+
+def parse_markdown(filepath, stream=None):
     """Parse a markdown file with YAML frontmatter.
 
     Returns a dict with all frontmatter fields plus 'content' (as HTML).
     Validates that 'title' exists and 'status' is valid.
 
     Args:
-        filepath: Path to the markdown file.
+        filepath: Path to the markdown file, or "-" to read the document
+            from standard input (as wp-cli's `wp post create -` does).
+        stream: Text stream read when filepath is "-" (default: sys.stdin).
 
     Returns:
         Dict with keys: title, slug, status, content, plus any extra
         frontmatter fields (categories, tags, author, etc.).
 
     Raises:
-        SystemExit: If file not found, title missing, or status invalid.
+        SystemExit: If file not found, stdin empty, title missing, or
+            status invalid.
     """
-    path = Path(filepath)
-    if not path.exists():
-        print(f"Error: File not found: {filepath}")
-        sys.exit(1)
-
-    post = frontmatter.load(path)
+    if filepath == STDIN_PATH:
+        source = "standard input"
+        text = (stream or sys.stdin).read()
+        if not text.strip():
+            print(
+                "Error: '-' was given as the markdown file but standard input "
+                "was empty. Pipe a markdown document with YAML frontmatter in."
+            )
+            sys.exit(1)
+        post = frontmatter.loads(text)
+    else:
+        source = filepath
+        path = Path(filepath)
+        if not path.exists():
+            print(f"Error: File not found: {filepath}")
+            sys.exit(1)
+        post = frontmatter.load(path)
 
     title = post.get("title")
     if not title:
-        print(f"Error: Frontmatter must include 'title' in {filepath}")
+        print(f"Error: Frontmatter must include 'title' in {source}")
         sys.exit(1)
 
     slug = post.get("slug", "")
@@ -44,7 +61,7 @@ def parse_markdown(filepath):
 
     if status not in VALID_STATUSES:
         print(
-            f"Error: Invalid status '{status}' in {filepath}. "
+            f"Error: Invalid status '{status}' in {source}. "
             f"Must be one of: {', '.join(sorted(VALID_STATUSES))}"
         )
         sys.exit(1)
