@@ -169,3 +169,61 @@ class TestUsingSiteNoticeStream:
         code, captured = self._run(["theme", "list", "--count"], capsys)
         assert code == 0
         assert captured.out == "1\n"
+
+
+@pytest.fixture()
+def two_sites(tmp_path, monkeypatch):
+    """Two configured sites (HTTPS), so omitting --site triggers the menu."""
+    config_home = tmp_path / "config"
+    for name in ("alpha", "beta"):
+        site_dir = config_home / "wpa" / name
+        site_dir.mkdir(parents=True)
+        (site_dir / ".env").write_text(
+            f"WP_SITE_URL=https://{name}.example.com\n"
+            "WP_USER=testuser\nWP_APP_PASSWORD=testpass\n"
+        )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    for var in ("WP_SITE_URL", "WP_USER", "WP_APP_PASSWORD", "WP_ADMIN_PATH"):
+        monkeypatch.delenv(var, raising=False)
+    return config_home
+
+
+class TestSiteSelectionMenuStream:
+    """#98 — the multi-site menu and prompt belong on stderr, not stdout."""
+
+    def _answer(self, monkeypatch, *answers):
+        # input() takes no argument: a prompt passed to it would go to stdout.
+        inputs = iter(answers)
+        monkeypatch.setattr("builtins.input", lambda: next(inputs))
+
+    def test_menu_and_prompt_go_to_stderr(self, two_sites, monkeypatch, capsys):
+        self._answer(monkeypatch, "2")
+        site_url, _, _, _ = resolve_config()
+        captured = capsys.readouterr()
+        assert site_url == "https://beta.example.com"
+        assert captured.out == ""
+        assert "Available sites:" in captured.err
+        assert "  1. alpha" in captured.err
+        assert "  2. beta" in captured.err
+        assert "Select site number: " in captured.err
+
+    def test_retry_message_goes_to_stderr(self, two_sites, monkeypatch, capsys):
+        self._answer(monkeypatch, "99", "abc", "1")
+        site_url, _, _, _ = resolve_config()
+        captured = capsys.readouterr()
+        assert site_url == "https://alpha.example.com"
+        assert captured.out == ""
+        assert captured.err.count("Please enter a number between 1 and 2.") == 2
+        assert captured.err.count("Select site number: ") == 3
+
+    def test_format_json_without_site_flag_is_valid_json(
+        self, two_sites, monkeypatch, capsys
+    ):
+        self._answer(monkeypatch, "1")
+        response = _response(SAMPLE_THEMES, base="https://alpha.example.com")
+        with patch("wpa.api.requests.request", return_value=response):
+            code = main(["theme", "list", "--format", "json"])
+        captured = capsys.readouterr()
+        assert code == 0
+        assert json.loads(captured.out)[0]["stylesheet"] == "twentytwentyfive"
+        assert "Select site number: " in captured.err

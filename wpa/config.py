@@ -220,13 +220,17 @@ def resolve_config(site_name=None):
         print(f"Using site: {sites[0]}", file=sys.stderr)
         return _load_env(env_path)
 
-    # Multiple configs — prompt to select
-    print("Available sites:")
+    # Multiple configs — prompt to select. The menu, prompt and retry message
+    # are interaction, not data: they go to stderr so they reach the terminal
+    # even when stdout is redirected or piped (#98).
+    print("Available sites:", file=sys.stderr)
     for i, name in enumerate(sites, 1):
-        print(f"  {i}. {name}")
+        print(f"  {i}. {name}", file=sys.stderr)
 
     while True:
-        choice = input("Select site number: ").strip()
+        # input(prompt) writes the prompt to stdout, so print it ourselves.
+        print("Select site number: ", end="", file=sys.stderr, flush=True)
+        choice = input().strip()
         try:
             idx = int(choice) - 1
             if 0 <= idx < len(sites):
@@ -235,7 +239,7 @@ def resolve_config(site_name=None):
                 return _load_env(env_path)
         except ValueError:
             pass
-        print(f"Please enter a number between 1 and {len(sites)}.")
+        print(f"Please enter a number between 1 and {len(sites)}.", file=sys.stderr)
 
 
 def _load_env(env_path):
