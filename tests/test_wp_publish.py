@@ -561,7 +561,7 @@ class TestResolveConfig:
         monkeypatch.delenv("WP_APP_PASSWORD", raising=False)
         monkeypatch.delenv("WP_ADMIN_PATH", raising=False)
 
-        monkeypatch.setattr("builtins.input", lambda prompt: "2")
+        monkeypatch.setattr("builtins.input", lambda: "2")
         site_url, user, _, _ = resolve_config()
         assert site_url == "https://beta.example.com"
         assert user == "betauser"
@@ -574,7 +574,7 @@ class TestResolveConfig:
         monkeypatch.delenv("WP_ADMIN_PATH", raising=False)
 
         inputs = iter(["99", "abc", "1"])
-        monkeypatch.setattr("builtins.input", lambda prompt: next(inputs))
+        monkeypatch.setattr("builtins.input", lambda: next(inputs))
         site_url, _, _, _ = resolve_config()
         assert site_url == "https://alpha.example.com"
 
