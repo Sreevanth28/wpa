@@ -112,7 +112,12 @@ from wpa.post_type import (
 from wpa.post_type import (
     validate_fields as validate_post_type_fields,
 )
-from wpa.publish import parse_markdown, publish_page, resolve_file_fields
+from wpa.publish import (
+    STDIN_PATH,
+    parse_markdown,
+    publish_page,
+    resolve_file_fields,
+)
 from wpa.sidebar import (
     list_sidebars,
 )
@@ -227,6 +232,29 @@ def _handle_api_error(e):
     return 1
 
 
+def _client_after_stdin(args):
+    """Resolve the API client once stdin has already been read for content.
+
+    The content was read first so a site prompt could never swallow it. That
+    leaves stdin at EOF, so if more than one site is configured and --site
+    was omitted, the prompt cannot be answered: say so instead of crashing.
+
+    Returns:
+        The WPApiClient, or None after printing an error.
+    """
+    try:
+        # `publish` has no --debug flag, hence getattr.
+        return WPApiClient.from_config(
+            site_name=args.site, debug=getattr(args, "debug", False)
+        )
+    except EOFError:
+        _error(
+            "Error: standard input carries the content, so a site cannot be "
+            "chosen interactively. Pass --site <name>."
+        )
+        return None
+
+
 def _format_get_output(data, fmt, raw=False):
     """Render the result of a `get` command — shared by every get handler.
 
@@ -288,7 +316,12 @@ def _do_publish(args):  # pragma: no cover
     except ValueError as e:
         _error(f"Error: {e}")
         return 1
-    client = WPApiClient.from_config(site_name=args.site)
+    if args.file == STDIN_PATH:
+        client = _client_after_stdin(args)
+        if client is None:
+            return 1
+    else:
+        client = WPApiClient.from_config(site_name=args.site)
 
     print(f"Publishing '{title}' as {status} to {client.site_url}...")
     return publish_page(
@@ -377,30 +410,12 @@ def _do_post_create(args):  # pragma: no cover
             _error("Error: Provide --title, or --file with a markdown file.")
             return 1
 
+        # Read stdin (HTML via --stdin, markdown via --file -) and parse any
+        # markdown file before resolving the site, so a site prompt can
+        # never consume the content and a bad file fails before any request.
+        stdin_used = args.stdin or args.file == STDIN_PATH
         if args.stdin:
-            # Read the content before anything else can touch stdin. With
-            # stdin spoken for, an interactive site prompt cannot be answered.
             stdin_content = read_stdin_content()
-            try:
-                client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
-            except EOFError:
-                _error(
-                    "Error: --stdin uses standard input for the post content, "
-                    "so a site cannot be chosen interactively. Pass --site <name>."
-                )
-                return 1
-        else:
-            client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
-
-        # Parse categories and tags from comma-separated strings
-        categories = None
-        if args.categories:
-            categories = [int(c.strip()) for c in args.categories.split(",")]
-
-        tags = None
-        if args.tags:
-            tags = [int(t.strip()) for t in args.tags.split(",")]
-
         if args.file:
             # Markdown file: frontmatter supplies title/status/slug/author and
             # the body converts to HTML; explicit CLI flags win over frontmatter.
@@ -418,6 +433,22 @@ def _do_post_create(args):  # pragma: no cover
             status = args.status or "draft"
             slug = args.slug
             author = args.author
+
+        # Parse categories and tags from comma-separated strings
+        categories = None
+        if args.categories:
+            categories = [int(c.strip()) for c in args.categories.split(",")]
+
+        tags = None
+        if args.tags:
+            tags = [int(t.strip()) for t in args.tags.split(",")]
+
+        if stdin_used:
+            client = _client_after_stdin(args)
+            if client is None:
+                return 1
+        else:
+            client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
         result = create_post(
             client,
@@ -444,13 +475,24 @@ def _do_post_create(args):  # pragma: no cover
 def _do_post_update(args):  # pragma: no cover
     """Update an existing WordPress post."""
     try:
-        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
+        if args.stdin and args.content is not None:
+            _error("Error: --content and --stdin are mutually exclusive.")
+            return 1
+        if args.stdin:
+            # Read the content before the site prompt can touch stdin.
+            content = read_stdin_content()
+            client = _client_after_stdin(args)
+            if client is None:
+                return 1
+        else:
+            content = args.content
+            client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
         fields = {}
         if args.title is not None:
             fields["title"] = args.title
-        if args.content is not None:
-            fields["content"] = args.content
+        if content is not None:
+            fields["content"] = content
         if args.status is not None:
             fields["status"] = args.status
         if args.slug is not None:
@@ -532,8 +574,11 @@ def _do_page_create_dispatch(args):  # pragma: no cover
         _error("Error: pass the markdown file once (positional or --file).")
         return 1
     file_path = args.file or args.file_opt
-    if file_path and args.content:
-        _error("Error: --file and --content are mutually exclusive.")
+    if sum([bool(file_path), bool(args.content), args.stdin]) > 1:
+        _error(
+            "Error: the markdown file, --content and --stdin are mutually "
+            "exclusive; choose one content source."
+        )
         return 1
     if not file_path and not args.title:
         _error("Error: Provide a markdown file or --title to create a page.")
@@ -544,8 +589,9 @@ def _do_page_create_dispatch(args):  # pragma: no cover
 def _do_page_create(args, file_path=None):  # pragma: no cover
     """Create a new WordPress page from a markdown file and/or CLI flags."""
     try:
-        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
-
+        # Read stdin (HTML via --stdin, markdown via "-") and parse any
+        # markdown file before resolving the site, so a site prompt can
+        # never consume the content and a bad file fails before any request.
         if file_path:
             # Frontmatter supplies title/status/slug/author and the body
             # converts to HTML; explicit CLI flags win over frontmatter.
@@ -559,10 +605,20 @@ def _do_page_create(args, file_path=None):  # pragma: no cover
             )
         else:
             title = args.title
-            content = args.content or ""
+            if args.stdin:
+                content = read_stdin_content()
+            else:
+                content = args.content or ""
             status = args.status or "draft"
             slug = args.slug
             author = args.author
+
+        if args.stdin or file_path == STDIN_PATH:
+            client = _client_after_stdin(args)
+            if client is None:
+                return 1
+        else:
+            client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
         result = create_page(
             client,
@@ -588,13 +644,24 @@ def _do_page_create(args, file_path=None):  # pragma: no cover
 def _do_page_update(args):  # pragma: no cover
     """Update an existing WordPress page."""
     try:
-        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
+        if args.stdin and args.content is not None:
+            _error("Error: --content and --stdin are mutually exclusive.")
+            return 1
+        if args.stdin:
+            # Read the content before the site prompt can touch stdin.
+            content = read_stdin_content()
+            client = _client_after_stdin(args)
+            if client is None:
+                return 1
+        else:
+            content = args.content
+            client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
         fields = {}
         if args.title is not None:
             fields["title"] = args.title
-        if args.content is not None:
-            fields["content"] = args.content
+        if content is not None:
+            fields["content"] = content
         if args.status is not None:
             fields["status"] = args.status
         if args.slug is not None:
@@ -1772,7 +1839,11 @@ def main(argv=None):
         help="Publish a markdown file as a WordPress page (shortcut for 'page create')",
     )
     publish_parser.add_argument(
-        "file", help="Path to markdown file with YAML frontmatter"
+        "file",
+        help=(
+            "Path to markdown file with YAML frontmatter, or '-' to read it "
+            "from standard input"
+        ),
     )
     publish_parser.add_argument(
         "--site", help="Use named site config from ~/.config/wpa/<name>/"
@@ -1840,8 +1911,8 @@ def main(argv=None):
         "--file",
         help=(
             "Markdown file with YAML frontmatter; the body is converted to "
-            "HTML. CLI flags override frontmatter. Mutually exclusive with "
-            "--content and --stdin."
+            "HTML. Use '-' to read it from standard input. CLI flags override "
+            "frontmatter. Mutually exclusive with --content and --stdin."
         ),
     )
     post_create_parser.add_argument(
@@ -1872,7 +1943,17 @@ def main(argv=None):
     )
     post_update_parser.add_argument("id", type=int, help="Post ID to update")
     post_update_parser.add_argument("--title", help="New title")
-    post_update_parser.add_argument("--content", help="New content (HTML)")
+    post_update_parser.add_argument(
+        "--content", help="New content (HTML). Mutually exclusive with --stdin."
+    )
+    post_update_parser.add_argument(
+        "--stdin",
+        action="store_true",
+        help=(
+            "Read the new content (HTML) from standard input. Mutually "
+            "exclusive with --content."
+        ),
+    )
     post_update_parser.add_argument("--status", help="New status")
     post_update_parser.add_argument("--slug", help="New URL slug")
     post_update_parser.set_defaults(func=_do_post_update)
@@ -1932,19 +2013,33 @@ def main(argv=None):
         "file",
         nargs="?",
         default=None,
-        help="Path to markdown file with YAML frontmatter",
+        help=(
+            "Path to markdown file with YAML frontmatter, or '-' to read it "
+            "from standard input"
+        ),
     )
     page_create_parser.add_argument(
         "--file",
         dest="file_opt",
         help=(
             "Markdown file with YAML frontmatter (same as the positional "
-            "argument). CLI flags override frontmatter. Mutually exclusive "
-            "with --content."
+            "argument; '-' reads standard input). CLI flags override "
+            "frontmatter. Mutually exclusive with --content and --stdin."
         ),
     )
     page_create_parser.add_argument("--title", help="Page title")
-    page_create_parser.add_argument("--content", help="Page content (HTML)")
+    page_create_parser.add_argument(
+        "--content",
+        help="Page content (HTML). Mutually exclusive with a file and --stdin.",
+    )
+    page_create_parser.add_argument(
+        "--stdin",
+        action="store_true",
+        help=(
+            "Read page content (HTML) from standard input. Mutually exclusive "
+            "with a markdown file and --content."
+        ),
+    )
     page_create_parser.add_argument(
         "--status", default=None, help="Page status (default: draft)"
     )
@@ -1960,7 +2055,17 @@ def main(argv=None):
     )
     page_update_parser.add_argument("id", type=int, help="Page ID to update")
     page_update_parser.add_argument("--title", help="New title")
-    page_update_parser.add_argument("--content", help="New content (HTML)")
+    page_update_parser.add_argument(
+        "--content", help="New content (HTML). Mutually exclusive with --stdin."
+    )
+    page_update_parser.add_argument(
+        "--stdin",
+        action="store_true",
+        help=(
+            "Read the new content (HTML) from standard input. Mutually "
+            "exclusive with --content."
+        ),
+    )
     page_update_parser.add_argument("--status", help="New status")
     page_update_parser.add_argument("--slug", help="New URL slug")
     page_update_parser.add_argument("--parent", type=int, help="New parent page ID")

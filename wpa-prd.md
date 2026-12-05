@@ -244,7 +244,7 @@ These are the quality bars every release meets (folded in from the retired devel
 
 | Command | Description |
 |---|---|
-| `wpa publish <file.md>` | Publish a markdown file as a WordPress page. `--author` flag or `author:` frontmatter attributes the page (v0.9.0) |
+| `wpa publish <file.md>` | Publish a markdown file as a WordPress page. `--author` flag or `author:` frontmatter attributes the page (v0.9.0). `-` reads the markdown from standard input (#95) |
 
 **Posts** (Tier 1, shipped v0.6.0)
 
@@ -252,8 +252,8 @@ These are the quality bars every release meets (folded in from the retired devel
 |---|---|
 | `wpa post list` | List posts with `--status`, `--author`, `--category`, `--tag`, `--search`, `--orderby`, `--order`, `--per-page` |
 | `wpa post get <id>` | Get a single post by ID |
-| `wpa post create` | Create a post from CLI flags (`--title`, `--content`, `--status`, `--author`, `--category`, `--tag`, `--featured-media`) or from a markdown file with `--file` (v0.8.2); CLI flags override frontmatter. `--stdin` reads HTML content from standard input (v0.12.0); `--content`, `--file` and `--stdin` are mutually exclusive |
-| `wpa post update <id>` | Update post fields |
+| `wpa post create` | Create a post from CLI flags (`--title`, `--content`, `--status`, `--author`, `--category`, `--tag`, `--featured-media`) or from a markdown file with `--file` (v0.8.2); CLI flags override frontmatter. `--stdin` reads HTML content from standard input (v0.12.0); `--file -` reads the markdown document from standard input (#95); `--content`, `--file` and `--stdin` are mutually exclusive |
+| `wpa post update <id>` | Update post fields. `--stdin` reads the new HTML content from standard input (#95); mutually exclusive with `--content` |
 | `wpa post delete <id>` | Trash or `--force` delete a post |
 
 **Pages** (Tier 1, shipped v0.6.0)
@@ -262,9 +262,9 @@ These are the quality bars every release meets (folded in from the retired devel
 |---|---|
 | `wpa page list` | List pages with `--status`, `--search`, `--parent`, `--orderby`, `--order` |
 | `wpa page get <id>` | Get a single page by ID |
-| `wpa page create <file.md>` | Create a page from a markdown file with frontmatter (positional or `--file`; since v0.8.2 metadata flags like `--parent`/`--author` apply and override frontmatter) |
-| `wpa page create --title --content` | Create a page from CLI flags |
-| `wpa page update <id>` | Update page fields |
+| `wpa page create <file.md>` | Create a page from a markdown file with frontmatter (positional or `--file`; since v0.8.2 metadata flags like `--parent`/`--author` apply and override frontmatter). `-` reads the markdown from standard input (#95) |
+| `wpa page create --title --content` | Create a page from CLI flags. `--stdin` reads the HTML content from standard input (#95); a markdown file, `--content` and `--stdin` are mutually exclusive |
+| `wpa page update <id>` | Update page fields. `--stdin` reads the new HTML content from standard input (#95); mutually exclusive with `--content` |
 | `wpa page delete <id>` | Trash or `--force` delete a page |
 
 **Users** (shipped v0.5.0, extended v0.6.0, v0.7.0, and v0.8.1)
