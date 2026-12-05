@@ -93,7 +93,7 @@ class TestMenuItemList:
 
     def test_both_conflicting_is_an_error(self, client, capsys):
         assert main(["menu", "item", "list", "3", "--menu", "4"]) == 1
-        assert "Conflicting menu IDs" in capsys.readouterr().out
+        assert "Conflicting menu IDs" in capsys.readouterr().err
         client.get_list.assert_not_called()
 
 
@@ -119,12 +119,12 @@ class TestMenuItemAdd:
 
     def test_both_conflicting_is_an_error(self, client, capsys):
         assert main(["menu", "item", "add", "3", "--menu", "4", *ADD_FLAGS]) == 1
-        assert "Conflicting menu IDs" in capsys.readouterr().out
+        assert "Conflicting menu IDs" in capsys.readouterr().err
         client.post.assert_not_called()
 
     def test_missing_menu_is_an_error_naming_both_shapes(self, client, capsys):
         assert main(["menu", "item", "add", *ADD_FLAGS]) == 1
-        out = capsys.readouterr().out
+        out = capsys.readouterr().err
         assert "menu ID is required" in out
         assert "--menu" in out
         client.post.assert_not_called()
