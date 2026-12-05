@@ -1,8 +1,8 @@
 # WPA — Product Requirements Document
 
 **Product:** WPA (WordPress Automation)
-**Version:** PRD v1.6
-**Date:** 2026-11-17
+**Version:** PRD v1.7
+**Date:** 2026-12-05
 **Author:** Neil Johnson, Cadent Creative
 **Current release:** v0.12.0
 **Repository:** [github.com/cadentdev/wpa](https://github.com/cadentdev/wpa)
@@ -518,9 +518,20 @@ Shipped in v0.8.0 (2026-04-15). See `RELEASE-NOTES.md` for full notes including 
 | Bare group commands print help | Shipped v0.12.0 (#75) — one generic dispatch replaces the per-group guard list |
 | `menu item list/add` argument shape | Shipped v0.12.0 (#82) — menu ID positional (wp-cli shape) or `--menu` on both |
 | `post create --stdin` | Shipped v0.12.0 (#57) — HTML content from standard input |
-| Follow-ups | #92, #94, #95, #98 — remaining stdout/stdin hygiene, unscheduled |
+| Follow-ups | #92, #94, #95, #98 — remaining stdout/stdin hygiene, scheduled for v0.13.0 (Phase 7.4) |
 
-### Phase 7.5: Application passwords (v0.13.0)
+### Phase 7.4: Output and input hygiene (v0.13.0)
+
+The stdout/stdin follow-ups left over from v0.12.0. A minor release, not a patch: moving error messages to stderr changes where existing output appears.
+
+| Deliverable | Details |
+|---|---|
+| Error messages to stderr | #94 — every `Error:` message moves from stdout to stderr; exit codes unchanged |
+| Site-selection prompt to stderr | #98 — the multi-site menu and prompt stay visible when stdout is redirected |
+| `user create --password-stdin` ordering | #92 — read the password before site selection; a clean error instead of a traceback when `--site` is needed |
+| More stdin content input | #95 — `post update` / `page update --stdin`, plus the `page create -` and `post create --file -` shapes still to be decided |
+
+### Phase 7.5: Application passwords (v0.14.0)
 
 | Deliverable | Details |
 |---|---|
