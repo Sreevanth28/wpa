@@ -243,7 +243,7 @@ def _client_after_stdin(args):
         The WPApiClient, or None after printing an error.
     """
     try:
-        # `publish` has no --debug flag, hence getattr.
+        # Forward the debug setting to the API client.
         return WPApiClient.from_config(
             site_name=args.site, debug=getattr(args, "debug", False)
         )
@@ -321,7 +321,7 @@ def _do_publish(args):  # pragma: no cover
         if client is None:
             return 1
     else:
-        client = WPApiClient.from_config(site_name=args.site)
+        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
     print(f"Publishing '{title}' as {status} to {client.site_url}...")
     return publish_page(
@@ -706,7 +706,7 @@ def _do_page_delete(args):  # pragma: no cover
 def _do_user_list(args):  # pragma: no cover
     """List WordPress users."""
     try:
-        client = WPApiClient.from_config(site_name=args.site)
+        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
         fields = validate_user_fields(args.fields)
         rows = list_users(client, role=args.role, search=args.search)
 
@@ -739,7 +739,7 @@ def _do_user_create(args):  # pragma: no cover
             # answered (#92).
             new_password = read_password_stdin()
             try:
-                client = WPApiClient.from_config(site_name=args.site)
+                client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
             except EOFError:
                 _error(
                     "Error: --password-stdin uses standard input for the "
@@ -750,7 +750,7 @@ def _do_user_create(args):  # pragma: no cover
         else:
             new_password = generate_password()
             generated = True
-            client = WPApiClient.from_config(site_name=args.site)
+            client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
         result = create_user(
             client,
@@ -807,7 +807,7 @@ def _do_user_create(args):  # pragma: no cover
 def _do_user_update(args):  # pragma: no cover
     """Update an existing WordPress user."""
     try:
-        client = WPApiClient.from_config(site_name=args.site)
+        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
         result = update_user(
             client,
             user_id=args.id,
@@ -831,7 +831,7 @@ def _do_user_update(args):  # pragma: no cover
 def _do_user_delete(args):  # pragma: no cover
     """Delete a WordPress user."""
     try:
-        client = WPApiClient.from_config(site_name=args.site)
+        client = WPApiClient.from_config(site_name=args.site, debug=args.debug)
 
         if args.reassign is None:
             _error(
@@ -1836,6 +1836,7 @@ def main(argv=None):
     # --- wpa publish ---
     publish_parser = subparsers.add_parser(
         "publish",
+        parents=[shared],
         help="Publish a markdown file as a WordPress page (shortcut for 'page create')",
     )
     publish_parser.add_argument(
@@ -1845,9 +1846,7 @@ def main(argv=None):
             "from standard input"
         ),
     )
-    publish_parser.add_argument(
-        "--site", help="Use named site config from ~/.config/wpa/<name>/"
-    )
+
     publish_parser.add_argument(
         "--author",
         type=int,
@@ -2098,10 +2097,10 @@ def main(argv=None):
     user_subparsers = user_parser.add_subparsers(dest="user_command")
 
     # wpa user list
-    user_list_parser = user_subparsers.add_parser("list", help="List WordPress users")
-    user_list_parser.add_argument(
-        "--site", help="Use named site config from ~/.config/wpa/<name>/"
+    user_list_parser = user_subparsers.add_parser(
+        "list", parents=[shared], help="List WordPress users"
     )
+
     user_list_parser.add_argument(
         "--role", help="Filter by role (e.g., editor, administrator)"
     )
@@ -2121,10 +2120,7 @@ def main(argv=None):
 
     # wpa user create
     user_create_parser = user_subparsers.add_parser(
-        "create", help="Create a new WordPress user"
-    )
-    user_create_parser.add_argument(
-        "--site", help="Use named site config from ~/.config/wpa/<name>/"
+        "create", parents=[shared], help="Create a new WordPress user"
     )
     user_create_parser.add_argument("--username", required=True, help="Login name")
     user_create_parser.add_argument("--email", required=True, help="Email address")
@@ -2153,12 +2149,9 @@ def main(argv=None):
 
     # wpa user update
     user_update_parser = user_subparsers.add_parser(
-        "update", help="Update an existing WordPress user"
+        "update", parents=[shared], help="Update an existing WordPress user"
     )
     user_update_parser.add_argument("id", type=int, help="User ID to update")
-    user_update_parser.add_argument(
-        "--site", help="Use named site config from ~/.config/wpa/<name>/"
-    )
     user_update_parser.add_argument("--email", help="New email address")
     user_update_parser.add_argument("--role", help="New role")
     user_update_parser.add_argument("--first-name", help="New first name")
@@ -2168,12 +2161,9 @@ def main(argv=None):
 
     # wpa user delete
     user_delete_parser = user_subparsers.add_parser(
-        "delete", help="Delete a WordPress user"
+        "delete", parents=[shared], help="Delete a WordPress user"
     )
     user_delete_parser.add_argument("id", type=int, help="User ID to delete")
-    user_delete_parser.add_argument(
-        "--site", help="Use named site config from ~/.config/wpa/<name>/"
-    )
     user_delete_parser.add_argument(
         "--reassign",
         type=int,
