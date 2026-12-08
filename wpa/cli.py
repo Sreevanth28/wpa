@@ -518,7 +518,8 @@ def _do_post_delete(args):  # pragma: no cover
             if result.get("deleted"):
                 print(f"Post {args.id} deleted permanently.")
             else:
-                print(f"Unexpected response: {result}")
+                _error(f"Error: unexpected response from WordPress: {result}")
+                return 1
         else:
             print(f"Post {args.id} moved to trash.")
         return 0
@@ -689,7 +690,8 @@ def _do_page_delete(args):  # pragma: no cover
             if result.get("deleted"):
                 print(f"Page {args.id} deleted permanently.")
             else:
-                print(f"Unexpected response: {result}")
+                _error(f"Error: unexpected response from WordPress: {result}")
+                return 1
         else:
             print(f"Page {args.id} moved to trash.")
         return 0
@@ -847,7 +849,8 @@ def _do_user_delete(args):  # pragma: no cover
         if result.get("deleted"):
             print(f"User {args.id} deleted successfully.")
         else:
-            print(f"Unexpected response: {result}")
+            _error(f"Error: unexpected response from WordPress: {result}")
+            return 1
         return 0
     except ValueError as e:
         _error(f"Error: {e}")
@@ -1558,7 +1561,8 @@ def _do_comment_delete(args):  # pragma: no cover
             if result.get("deleted"):
                 print(f"Comment {args.id} deleted permanently.")
             else:
-                print(f"Unexpected response: {result}")
+                _error(f"Error: unexpected response from WordPress: {result}")
+                return 1
         else:
             print(f"Comment {args.id} moved to trash.")
         return 0
@@ -1737,7 +1741,8 @@ def _do_term_delete(args):  # pragma: no cover
         if result.get("deleted"):
             print(f"Term {args.id} deleted.")
         else:
-            print(f"Unexpected response: {result}")
+            _error(f"Error: unexpected response from WordPress: {result}")
+            return 1
         return 0
     except ValueError as e:
         _error(f"Error: {e}")
